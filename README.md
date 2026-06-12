@@ -27,6 +27,14 @@ Repositório: https://github.com/hiuryvilanova/to-de-olho
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hiuryvilanova/to-de-olho)
 
+### URLs de produção
+
+| Serviço | URL |
+|---------|-----|
+| **Frontend (Vercel)** | https://to-de-olho-alpha.vercel.app |
+| **Backend (Render)** | https://todeolho-api.onrender.com *(após deploy do blueprint)* |
+| **GitHub** | https://github.com/hiuryvilanova/to-de-olho |
+
 ### 2. Backend (Render)
 
 1. Acesse [Render Blueprints](https://dashboard.render.com/blueprints)
@@ -42,7 +50,7 @@ Repositório: https://github.com/hiuryvilanova/to-de-olho
 1. Importe o repositório em [vercel.com/new](https://vercel.com/new)
 2. **Root Directory:** `frontend`
 3. Variável de ambiente: `NEXT_PUBLIC_API_URL` = URL da API Render
-4. Deploy
+4. Deploy — produção: https://to-de-olho-alpha.vercel.app
 
 ### CI
 
