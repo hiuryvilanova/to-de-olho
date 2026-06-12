@@ -36,7 +36,7 @@ export default function ComparativoPage() {
 
   if (authLoading || loading) {
     return (
-      <AppShell title="Comparativo temporal" badge="Analytics" onLogout={() => router.push("/login")}>
+      <AppShell title="Comparativo temporal" badge="Análises" onLogout={() => router.push("/login")}>
         <DashboardSkeleton />
       </AppShell>
     );
@@ -46,7 +46,7 @@ export default function ComparativoPage() {
     <AppShell
       title="Comparativo temporal"
       subtitle="Mês atual vs. mês anterior"
-      badge="Analytics"
+      badge="Análises"
       onLogout={() => router.push("/login")}
     >
       <div className="card form" style={{ marginBottom: "1rem" }}>

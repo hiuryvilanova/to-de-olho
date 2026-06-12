@@ -7,7 +7,7 @@ from src.core.access import get_owned_pessoa_ids, require_pessoa_access
 from src.core.database import get_db
 from src.core.dependencies import get_current_user
 
-router = APIRouter(prefix="/api/analytics", tags=["Analytics"])
+router = APIRouter(prefix="/api/analytics", tags=["Análises"])
 
 
 @router.get("/pessoas/{pessoa_id}/comparativo-temporal")

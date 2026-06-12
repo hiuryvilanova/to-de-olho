@@ -84,7 +84,7 @@ export default function LoginPage() {
             ) : null}
 
             <label className="field">
-              <span>Email</span>
+              <span>E-mail</span>
               <input
                 type="email"
                 value={email}

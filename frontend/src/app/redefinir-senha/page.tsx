@@ -25,7 +25,7 @@ export default function RedefinirSenhaPage() {
       return;
     }
     if (!token) {
-      setErro("Token inválido. Solicite um novo link.");
+      setErro("Código inválido. Solicite um novo link.");
       return;
     }
     setLoading(true);

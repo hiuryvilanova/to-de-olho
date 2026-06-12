@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     instagram_access_token: str = ""
     instagram_business_account_id: str = ""
 
+    # ── Portal da Transparência (CGU) ────────────────
+    portal_transparencia_token: str = ""
+
     # ── Email (recuperação de senha) ──────────────────
     smtp_host: str = ""
     smtp_port: int = 587

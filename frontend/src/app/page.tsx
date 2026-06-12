@@ -23,7 +23,7 @@ export default async function HomePage() {
         </div>
         <div className="landingNavActions">
           <Link href="/login" className="btnGhost">Entrar</Link>
-          <Link href="/dashboard" className="btnPrimary">Dashboard</Link>
+          <Link href="/dashboard" className="btnPrimary">Painel</Link>
         </div>
       </nav>
 
@@ -67,7 +67,7 @@ export default async function HomePage() {
         <article className="featureCard">
           <div className="featureIcon">📡</div>
           <h3>Coleta 24/7</h3>
-          <p>NewsAPI, GNews e RSS com filas Celery e retry automático.</p>
+          <p>NewsAPI, GNews e RSS com filas Celery e nova tentativa automática.</p>
         </article>
         <article className="featureCard">
           <div className="featureIcon">🧠</div>
@@ -77,7 +77,7 @@ export default async function HomePage() {
         <article className="featureCard">
           <div className="featureIcon">🚨</div>
           <h3>Alertas de crise</h3>
-          <p>Detecção de spikes negativos com notificação via webhook e Telegram.</p>
+          <p>Detecção de picos negativos com notificação via webhook e Telegram.</p>
         </article>
         <article className="featureCard">
           <div className="featureIcon">📊</div>

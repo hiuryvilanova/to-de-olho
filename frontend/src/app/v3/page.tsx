@@ -121,7 +121,7 @@ export default function V3Page() {
         </div>
 
         {pessoas.length === 0 ? (
-          <div className="emptyState">Cadastre pessoas no dashboard primeiro.</div>
+          <div className="emptyState">Cadastre pessoas no painel primeiro.</div>
         ) : (
           <>
             <div className="checkboxGrid">
@@ -182,7 +182,7 @@ export default function V3Page() {
         </article>
 
         <article className="card">
-          <div className="cardHeader"><h2>Ranking IERP</h2></div>
+          <div className="cardHeader"><h2>Classificação IERP</h2></div>
           {comparacao.length === 0 ? (
             <div className="emptyState">Execute uma análise.</div>
           ) : (
@@ -197,7 +197,7 @@ export default function V3Page() {
                       {item.nome}
                     </span>
                     <p className="dataItemMeta">
-                      Score {item.score_ierp} · {item.total_mencoes} menções · risco {item.risco_geral}
+                      Pontuação {item.score_ierp} · {item.total_mencoes} menções · risco {item.risco_geral}
                     </p>
                   </div>
                   <StatusBadge

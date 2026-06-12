@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.fontes.models import Fonte
 from src.mencoes.models import Mencao
 from src.noticias.models import Noticia
+from src.pessoas.models import Pessoa
 from src.search.meilisearch_client import bulk_index_noticias
 
 logger = logging.getLogger(__name__)
@@ -33,11 +34,15 @@ async def backfill_noticias_index(db: AsyncSession, batch_size: int = 200) -> di
         docs = []
         for noticia, fonte_nome in rows:
             mencao_r = await db.execute(
-                select(Mencao.pessoa_id)
+                select(Mencao)
                 .where(Mencao.noticia_id == noticia.id)
                 .limit(1)
             )
-            pessoa_id = mencao_r.scalar_one_or_none()
+            mencao = mencao_r.scalar_one_or_none()
+            pessoa_id = mencao.pessoa_id if mencao else None
+            sentimento = mencao.sentimento if mencao else None
+            risco = mencao.risco if mencao else None
+
             docs.append(
                 {
                     "id": noticia.id,
@@ -46,6 +51,10 @@ async def backfill_noticias_index(db: AsyncSession, batch_size: int = 200) -> di
                     "fonte_nome": fonte_nome or "",
                     "fonte_id": noticia.fonte_id,
                     "pessoa_id": pessoa_id,
+                    "conteudo_completo": noticia.conteudo_completo or "",
+                    "data_publicacao": noticia.data_publicacao.isoformat() if noticia.data_publicacao else None,
+                    "sentimento": sentimento,
+                    "risco": risco,
                 }
             )
 

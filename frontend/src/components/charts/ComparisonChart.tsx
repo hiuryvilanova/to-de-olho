@@ -23,7 +23,7 @@ export function ComparisonChart({ items }: ComparisonChartProps) {
     full: item.nome,
     Positivas: item.positivas,
     Negativas: item.negativas,
-    Score: item.score_ierp,
+    Pontuação: item.score_ierp,
   }));
 
   if (data.length === 0) {

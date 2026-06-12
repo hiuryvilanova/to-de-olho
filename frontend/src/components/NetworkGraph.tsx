@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 
 import type { V3GrafoEdge, V3GrafoNode } from "@/lib/api";
+import { traduzirGrafoTipo } from "@/lib/labels";
 
 type NetworkGraphProps = {
   nodes: V3GrafoNode[];
@@ -124,7 +125,7 @@ export function NetworkGraph({ nodes, edges }: NetworkGraphProps) {
         {Object.entries(NODE_COLORS).map(([tipo, cor]) => (
           <span key={tipo}>
             <i style={{ background: cor }} />
-            {tipo}
+            {traduzirGrafoTipo(tipo)}
           </span>
         ))}
       </div>

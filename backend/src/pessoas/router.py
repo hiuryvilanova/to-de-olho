@@ -137,3 +137,14 @@ async def coletar_pessoa(
         "task_id": celery_task.id,
         "status": "pendente",
     }
+
+
+@router.get("/{pessoa_id}/dossie")
+async def obter_dossie(
+    pessoa_id: int,
+    db: AsyncSession = Depends(get_db),
+    user: Usuario = Depends(get_current_user),
+):
+    await require_pessoa_access(db, pessoa_id, user)
+    from src.pessoas.intelligence import get_dossie_completo
+    return await get_dossie_completo(pessoa_id, db)

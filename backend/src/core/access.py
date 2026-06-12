@@ -30,13 +30,20 @@ def pessoa_scope_clause(user: Usuario):
         return None
     if user.organizacao_id:
         if is_admin(user):
-            return Pessoa.organizacao_id == user.organizacao_id
+            return or_(
+                Pessoa.organizacao_id == user.organizacao_id,
+                Pessoa.organizacao_id.is_(None)
+            )
         return or_(
             Pessoa.criado_por == user.id,
             Pessoa.organizacao_id == user.organizacao_id,
+            Pessoa.organizacao_id.is_(None)
         )
     if not is_admin(user):
-        return Pessoa.criado_por == user.id
+        return or_(
+            Pessoa.criado_por == user.id,
+            Pessoa.organizacao_id.is_(None)
+        )
     return None
 
 

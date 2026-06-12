@@ -5,6 +5,7 @@ Radar Reputacional — FastAPI application entrypoint.
 import logging
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -16,6 +17,7 @@ from src.coleta.router import router as coleta_router
 from src.core.config import get_settings
 from src.core.csrf_middleware import CSRFMiddleware
 from src.core.database import AsyncSessionLocal
+from src.core.validation_pt import validation_exception_handler
 from src.dashboard.router import router as dashboard_router
 from src.fontes.router import router as fontes_router
 from src.mencoes.router import router as mencoes_router
@@ -37,6 +39,8 @@ app = FastAPI(
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",
 )
+
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
 app.add_middleware(CSRFMiddleware)
 app.add_middleware(
@@ -71,19 +75,17 @@ async def _bootstrap_admin_if_needed() -> None:
 
     from src.auth.models import Usuario
     from src.core.security import hash_password
-    from src.organizacoes.service import create_default_organizacao
 
     async with AsyncSessionLocal() as db:
         total = await db.scalar(select(func.count()).select_from(Usuario))
         if total and total > 0:
             return
-        org = await create_default_organizacao(db, "Administrador")
         user = Usuario(
             nome="Administrador",
             email=settings.bootstrap_admin_email,
             senha_hash=hash_password(settings.bootstrap_admin_password),
             papel="admin",
-            organizacao_id=org.id,
+            organizacao_id=None,
         )
         db.add(user)
         await db.commit()
@@ -95,7 +97,7 @@ async def startup_meilisearch():
     try:
         await _bootstrap_admin_if_needed()
     except Exception as exc:
-        logger.warning("Bootstrap admin skipped: %s", exc)
+        logger.warning("Bootstrap admin ignorado: %s", exc)
 
     try:
         from src.search.meilisearch_client import ensure_index
@@ -106,12 +108,12 @@ async def startup_meilisearch():
 
             async with AsyncSessionLocal() as db:
                 result = await backfill_noticias_index(db)
-                logger.info("Meilisearch backfill on startup: %s", result)
+                logger.info("Reindexação Meilisearch na inicialização: %s", result)
     except Exception as exc:
-        logger.warning("Meilisearch index setup skipped: %s", exc)
+        logger.warning("Configuração Meilisearch ignorada: %s", exc)
 
 
-@app.get("/health", tags=["Health"])
+@app.get("/health", tags=["Saúde"])
 async def health_check() -> dict:
     checks: dict[str, str] = {"api": "ok"}
 
@@ -120,7 +122,7 @@ async def health_check() -> dict:
             await db.execute(text("SELECT 1"))
         checks["postgres"] = "ok"
     except Exception as exc:
-        checks["postgres"] = f"error: {exc}"
+        checks["postgres"] = f"erro: {exc}"
 
     try:
         import redis
@@ -129,16 +131,16 @@ async def health_check() -> dict:
         r.ping()
         checks["redis"] = "ok"
     except Exception as exc:
-        checks["redis"] = f"error: {exc}"
+        checks["redis"] = f"erro: {exc}"
 
     try:
         import httpx
 
         async with httpx.AsyncClient(timeout=3.0) as client:
             resp = await client.get(f"{settings.meilisearch_url}/health")
-            checks["meilisearch"] = "ok" if resp.status_code == 200 else "degraded"
+            checks["meilisearch"] = "ok" if resp.status_code == 200 else "parcial"
     except Exception as exc:
-        checks["meilisearch"] = f"error: {exc}"
+        checks["meilisearch"] = f"erro: {exc}"
 
-    status = "ok" if all(v == "ok" for v in checks.values()) else "degraded"
+    status = "ok" if all(v == "ok" for v in checks.values()) else "degradado"
     return {"status": status, "service": settings.app_name, "checks": checks}

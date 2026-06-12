@@ -8,7 +8,7 @@ keyword matching for theme classification and risk detection.
 import re
 from dataclasses import dataclass
 
-# Critical (risk) keywords
+# Critical (risk) keywords — with severity weights
 PALAVRAS_CRITICAS = [
     "denúncia", "denúncias", "investigação", "investigado", "operação",
     "fraude", "fraudulento", "prisão", "preso", "corrupção", "corrupto",
@@ -17,7 +17,19 @@ PALAVRAS_CRITICAS = [
     "escândalo", "improbidade", "multa", "multado", "desvio", "desviou",
     "lavagem", "propina", "suborno", "acusação", "acusado", "réu",
     "indiciado", "suspeito", "mandato", "afastado", "impeachment",
+    "inquérito", "busca e apreensão", "interceptação", "delação",
+    "colaboração premiada", "calúnia", "difamação", "peculato",
+    "enriquecimento ilícito", "sonegação", "evasão fiscal",
+    "caixa dois", "organização criminosa", "quadrilha", "milicia",
+    "assedio", "assédio", "abuso de poder", "nepotismo",
 ]
+
+# Palavras de risco grave (peso 2x no cálculo)
+PALAVRAS_RISCO_GRAVE = {
+    "condenado", "preso", "lavagem", "propina", "réu",
+    "impeachment", "cassado", "delação", "organização criminosa",
+    "peculato", "enriquecimento ilícito", "caixa dois",
+}
 
 # Positive keywords
 PALAVRAS_POSITIVAS = [
@@ -45,6 +57,12 @@ TEMAS_KEYWORDS = {
     "empresa": ["empresa", "empresário", "negócio", "empreendedor", "corporação", "mercado"],
     "campanha eleitoral": ["campanha", "candidato", "eleição", "urna", "voto", "propaganda eleitoral"],
     "religião": ["religião", "igreja", "pastor", "padre", "fé", "evangélico", "católico"],
+    "agricultura": ["agricultura", "agronegócio", "safra", "rural", "produtor", "pecuaria", "fazenda"],
+    "cultura": ["cultura", "museu", "teatro", "cinema", "artista", "festival", "patrimônio"],
+    "esporte": ["esporte", "futebol", "olimpíada", "atleta", "campeonato", "copa"],
+    "habitação": ["habitação", "moradia", "minha casa", "imóvel", "aluguel", "sem teto"],
+    "defesa": ["defesa", "forças armadas", "exército", "marinha", "aeronáutica", "militar"],
+    "relações internacionais": ["diplomacia", "embaixada", "relações exteriores", "itamaraty", "acordo internacional"],
 }
 
 
@@ -166,18 +184,31 @@ class AnalisadorSentimento:
         return ThemeResult(tema_principal=principal, temas_secundarios=secundarios)
 
     def detectar_risco(self, texto: str) -> RiskResult:
-        """Detect reputation risk based on critical keywords."""
+        """Detect reputation risk based on critical keywords with severity weighting."""
         texto_lower = texto.lower()
         encontradas = [w for w in PALAVRAS_CRITICAS if w in texto_lower]
 
-        if len(encontradas) >= 3:
+        # Calculate weighted score: grave words count 2x
+        score = 0
+        for w in encontradas:
+            score += 2 if w in PALAVRAS_RISCO_GRAVE else 1
+
+        # Check for positive context that mitigates risk
+        positivas = [w for w in PALAVRAS_POSITIVAS if w in texto_lower]
+
+        if score >= 5:
             risco = "alto"
-        elif len(encontradas) >= 1:
-            risco = "medio"
+        elif score >= 2:
+            # If positive context outweighs, downgrade
+            if len(positivas) > len(encontradas):
+                risco = "baixo"
+            else:
+                risco = "medio"
+        elif score >= 1:
+            # Single low-severity keyword: consider context
+            risco = "baixo" if positivas else "medio"
         else:
-            # Check for positive words too
-            positivas = [w for w in PALAVRAS_POSITIVAS if w in texto_lower]
-            risco = "nenhum" if positivas else "baixo"
+            risco = "nenhum"
 
         return RiskResult(risco=risco, palavras_encontradas=encontradas)
 

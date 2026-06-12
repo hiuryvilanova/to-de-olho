@@ -44,7 +44,7 @@ export default function FontesPage() {
           <li key={f.fonte_id} className="dataItem">
             <div>
               <span className="dataItemTitle">#{i + 1} {f.nome}</span>
-              <p className="dataItemMeta">Score {f.score_dinamico} · +{f.mencoes_positivas} / -{f.mencoes_negativas}</p>
+              <p className="dataItemMeta">Pontuação {f.score_dinamico} · +{f.mencoes_positivas} / -{f.mencoes_negativas}</p>
             </div>
             <div className="actionsInline">
               <StatusBadge value={`atual ${f.peso_atual}`} tone="neutral" />

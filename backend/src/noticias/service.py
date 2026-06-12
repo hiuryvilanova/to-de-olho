@@ -34,10 +34,12 @@ async def list_noticias(
     per_page: int = 20,
     fonte_id: int | None = None,
     sentimento: str | None = None,
+    risco: str | None = None,
     search: str | None = None,
+    sort_by: str | None = "data_publicacao:desc",
     noticia_ids: list[int] | None = None,
 ) -> tuple[list[dict], int]:
-    """List news with flattened source info."""
+    """List news with flattened source info, supporting sentiment, risk and ordering."""
     query = (
         select(Noticia, Fonte.nome.label("fonte_nome"), Fonte.confiabilidade.label("fonte_confiabilidade"))
         .outerjoin(Fonte, Noticia.fonte_id == Fonte.id)
@@ -50,7 +52,14 @@ async def list_noticias(
     if search:
         from src.search.meilisearch_client import search_noticias
 
-        meili_ids = search_noticias(search, limit=200, allowed_ids=noticia_ids)
+        meili_ids = search_noticias(
+            search,
+            limit=200,
+            allowed_ids=noticia_ids,
+            sentimento=sentimento,
+            risco=risco,
+            sort_by=sort_by,
+        )
         if meili_ids is not None:
             if not meili_ids:
                 return [], 0
@@ -60,9 +69,21 @@ async def list_noticias(
             filter_clause = Noticia.titulo.ilike(f"%{search}%")
             query = query.where(filter_clause)
             count_query = count_query.where(filter_clause)
-    elif noticia_ids is not None:
-        query = query.where(Noticia.id.in_(noticia_ids))
-        count_query = count_query.where(Noticia.id.in_(noticia_ids))
+    else:
+        if noticia_ids is not None:
+            query = query.where(Noticia.id.in_(noticia_ids))
+            count_query = count_query.where(Noticia.id.in_(noticia_ids))
+
+        if sentimento or risco:
+            from src.mencoes.models import Mencao
+            query = query.join(Mencao, Mencao.noticia_id == Noticia.id)
+            count_query = count_query.join(Mencao, Mencao.noticia_id == Noticia.id)
+            if sentimento:
+                query = query.where(Mencao.sentimento == sentimento)
+                count_query = count_query.where(Mencao.sentimento == sentimento)
+            if risco:
+                query = query.where(Mencao.risco == risco)
+                count_query = count_query.where(Mencao.risco == risco)
 
     if fonte_id:
         query = query.where(Noticia.fonte_id == fonte_id)
@@ -71,7 +92,12 @@ async def list_noticias(
     total_result = await db.execute(count_query)
     total = total_result.scalar() or 0
 
-    query = query.order_by(Noticia.data_publicacao.desc().nullslast())
+    # Ordenação
+    if sort_by == "data_publicacao:asc":
+        query = query.order_by(Noticia.data_publicacao.asc().nullslast())
+    else:
+        query = query.order_by(Noticia.data_publicacao.desc().nullslast())
+
     query = query.offset((page - 1) * per_page).limit(per_page)
     result = await db.execute(query)
     rows = result.all()
@@ -79,6 +105,7 @@ async def list_noticias(
     items = []
     for row in rows:
         noticia = row[0]
+        mencao = noticia.mencoes[0] if noticia.mencoes else None
         item = {
             "id": noticia.id,
             "titulo": noticia.titulo,
@@ -93,6 +120,10 @@ async def list_noticias(
             "palavras_chave": noticia.palavras_chave or [],
             "coletado_em": noticia.coletado_em,
             "coletado_por": noticia.coletado_por,
+            "sentimento": mencao.sentimento if mencao else None,
+            "risco": mencao.risco if mencao else None,
+            "tema_principal": mencao.tema_principal if mencao else None,
+            "trecho_relevante": mencao.trecho_relevante if mencao else None,
         }
         items.append(item)
 

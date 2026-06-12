@@ -15,4 +15,4 @@ async def backfill_meilisearch(
 ):
     """Reindexa notícias no Meilisearch (admin)."""
     result = await backfill_noticias_index(db)
-    return {"message": "Backfill concluído", **result}
+    return {"message": "Reindexação concluída", **result}

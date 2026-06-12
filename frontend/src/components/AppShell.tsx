@@ -15,6 +15,7 @@ import {
 import { logoutApi } from "@/lib/api";
 import { clearAuth, canWrite } from "@/lib/auth";
 import { useAuth } from "@/components/AuthProvider";
+import { traduzirPapel } from "@/lib/labels";
 
 type AppShellProps = {
   children: ReactNode;
@@ -27,13 +28,13 @@ type AppShellProps = {
 };
 
 const navItems = [
-  { href: "/dashboard", label: "Dashboard", Icon: IconDashboard },
+  { href: "/dashboard", label: "Painel", Icon: IconDashboard },
   { href: "/pessoas", label: "Pessoas", Icon: IconUsers },
   { href: "/alertas", label: "Alertas", Icon: IconBell, showBadge: true },
   { href: "/noticias", label: "Notícias", Icon: IconNews },
   { href: "/fontes", label: "Fontes", Icon: IconNews },
   { href: "/curadoria", label: "Curadoria", Icon: IconBell, writeOnly: true },
-  { href: "/geo", label: "Geo", Icon: IconDashboard },
+  { href: "/geo", label: "Geográfico", Icon: IconDashboard },
   { href: "/comparativo", label: "Comparativo", Icon: IconBrain },
   { href: "/v3", label: "Inteligência V3", Icon: IconBrain },
   { href: "/regras-alerta", label: "Regras", Icon: IconBell, writeOnly: true },
@@ -108,7 +109,7 @@ export function AppShell({
             <div className="avatar">{user.nome.charAt(0).toUpperCase()}</div>
             <div className="sidebarUserInfo">
               <strong>{user.nome}</strong>
-              <span>{user.papel}</span>
+              <span>{traduzirPapel(user.papel)}</span>
             </div>
           </div>
         ) : null}

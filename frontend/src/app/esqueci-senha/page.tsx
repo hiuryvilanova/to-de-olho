@@ -38,13 +38,13 @@ export default function EsqueciSenhaPage() {
           <p className="mutedText">Informe seu email para receber o link de redefinição.</p>
           <form onSubmit={onSubmit} className="form">
             <label className="field">
-              <span>Email</span>
+              <span>E-mail</span>
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </label>
             {msg ? <p className="metaChip">{msg}</p> : null}
             {devToken ? (
               <p className="mutedText">
-                [DEV] Token:{" "}
+                [DEV] Código de redefinição:{" "}
                 <Link href={`/redefinir-senha?token=${encodeURIComponent(devToken)}`}>
                   redefinir senha
                 </Link>

@@ -15,7 +15,7 @@ from src.mencoes.models import Alerta, Mencao
 from src.noticias.models import Noticia
 from src.pessoas.models import Pessoa
 
-router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
+router = APIRouter(prefix="/api/dashboard", tags=["Painel"])
 
 
 @router.get("/resumo")

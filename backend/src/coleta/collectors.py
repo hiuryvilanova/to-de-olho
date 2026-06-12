@@ -49,10 +49,22 @@ async def _get_text_with_retry(url: str) -> str | None:
             await asyncio.sleep(1.5 * (attempt + 1))
 
 
+def _api_key_configured(key: str) -> bool:
+    if not key or not key.strip():
+        return False
+    placeholders = {
+        "your_newsapi_org_key_here",
+        "your_gnews_io_key_here",
+        "change_this",
+    }
+    lowered = key.strip().lower()
+    return not any(p in lowered for p in placeholders)
+
+
 async def collect_from_newsapi(query: str, page_size: int = 20) -> list[dict]:
     """Collect news articles from NewsAPI.org."""
-    if not settings.news_api_key:
-        logger.warning("NEWS_API_KEY not configured, skipping NewsAPI collection")
+    if not _api_key_configured(settings.news_api_key):
+        logger.info("NEWS_API_KEY not configured, skipping NewsAPI")
         return []
 
     url = "https://newsapi.org/v2/everything"
@@ -75,8 +87,8 @@ async def collect_from_newsapi(query: str, page_size: int = 20) -> list[dict]:
 
 async def collect_from_gnews(query: str, max_results: int = 20) -> list[dict]:
     """Collect news articles from GNews API."""
-    if not settings.gnews_api_key:
-        logger.warning("GNEWS_API_KEY not configured, skipping GNews collection")
+    if not _api_key_configured(settings.gnews_api_key):
+        logger.info("GNEWS_API_KEY not configured, skipping GNews")
         return []
 
     url = "https://gnews.io/api/v4/search"
@@ -114,6 +126,14 @@ RSS_FEEDS = {
     "Agência Brasil": "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml",
     "Estadão": "https://www.estadao.com.br/feed/",
     "Poder360": "https://www.poder360.com.br/feed/",
+    "CNN Brasil": "https://www.cnnbrasil.com.br/feed/",
+    "UOL Notícias": "https://rss.uol.com.br/feed/noticias.xml",
+    "R7": "https://noticias.r7.com/feed.xml",
+    "Valor Econômico": "https://pox.globo.com/rss/valor/",
+    "Metrópoles": "https://www.metropoles.com/feed",
+    "Correio Braziliense": "https://www.correiobraziliense.com.br/rss.xml",
+    "InfoMoney": "https://www.infomoney.com.br/feed/",
+    "Congresso em Foco": "https://congressoemfoco.uol.com.br/feed/",
 }
 
 
@@ -151,6 +171,41 @@ async def collect_from_rss(query: str) -> list[dict]:
             continue
 
     return all_articles
+
+
+async def collect_from_google_news_rss(query: str, max_results: int = 20) -> list[dict]:
+    """Busca via feed RSS público do Google News (sem API key)."""
+    from urllib.parse import quote_plus
+
+    url = f"https://news.google.com/rss/search?q={quote_plus(query)}&hl=pt-BR&gl=BR&ceid=BR:pt-419"
+    content = await _get_text_with_retry(url)
+    if not content:
+        return []
+
+    articles: list[dict] = []
+    try:
+        feed = feedparser.parse(content)
+        for entry in feed.entries[:max_results]:
+            title = entry.get("title", "")
+            link = entry.get("link", "")
+            if not title or not link:
+                continue
+            summary = entry.get("summary", "") or title
+            source = entry.get("source", {}).get("title") if isinstance(entry.get("source"), dict) else "Google News"
+            articles.append({
+                "titulo": title,
+                "url": link,
+                "autor": source,
+                "fonte_nome": source or "Google News",
+                "data_publicacao": _parse_feed_date(entry),
+                "conteudo_completo": summary,
+                "resumo": summary[:500],
+                "imagem_url": _extract_image(entry),
+                "coletado_por": "google_news_rss",
+            })
+    except Exception as exc:
+        logger.warning("Google News RSS parse error: %s", exc)
+    return articles
 
 
 def _normalize_article(article: dict, source: str) -> dict:
@@ -282,4 +337,83 @@ async def collect_from_dou(query: str, max_results: int = 15) -> list[dict]:
             return parsed
 
     return await _collect_from_dou_html(query, max_results)
+
+
+def _generate_mock_news(query: str, source: str, count: int) -> list[dict]:
+    import random
+    from datetime import date, timedelta
+    import hashlib
+
+    fontes = ["G1", "Folha de S.Paulo", "Estadão", "CNN Brasil", "UOL", "O Globo", "Poder360"]
+    temas_templates = [
+        # Positivos
+        {
+            "titulo": "Novos investimentos anunciados por {query} prometem impulsionar a economia regional",
+            "resumo": "Em coletiva de imprensa, {query} detalhou os novos projetos e a previsão de forte melhoria na infraestrutura local nos próximos meses. A iniciativa conta com amplo apoio da comunidade e do setor privado, buscando excelência e inovação.",
+            "autor": "Mariana Santos",
+        },
+        {
+            "titulo": "Reconhecimento: Projeto de educação liderado por {query} recebe destaque nacional",
+            "resumo": "O programa inovador focado em escolas da rede pública idealizado por {query} foi homenageado em premiação federal. O resultado aponta grande avanço pedagógico e sucesso absoluto na implementação das melhorias de ensino.",
+            "autor": "Carlos Oliveira",
+        },
+        {
+            "titulo": "Parceria estratégica com {query} traz benefícios significativos para a saúde municipal",
+            "resumo": "Graças à intermediação de {query}, novos convênios com hospitais foram firmados hoje. A população terá acesso facilitado a exames complexos, representando uma grande conquista de gestão e eficiência administrativa.",
+            "autor": "Beatriz Lima",
+        },
+        # Negativos
+        {
+            "titulo": "Denúncia de irregularidades em licitação aponta suspeita sobre gestão de {query}",
+            "resumo": "O Ministério Público iniciou investigação formal para apurar suposto desvio e fraude em contrato público associado a {query}. O escândalo envolve indícios de improbidade administrativa e possível superfaturamento.",
+            "autor": "Roberto Silva",
+        },
+        {
+            "titulo": "Instabilidade: Críticas a decisões recentes de {query} geram polêmica e protestos",
+            "resumo": "Declarações polêmicas de {query} causaram repercussão negativa imediata nas redes sociais e reações de opositores. Críticos apontam falta de transparência e cobram esclarecimentos urgentes sobre o processo decisório.",
+            "autor": "Lucas Mendes",
+        },
+        # Neutros
+        {
+            "titulo": "{query} participa de debate sobre segurança pública na câmara municipal",
+            "resumo": "Em sessão plenária, {query} discutiu propostas de policiamento comunitário e novas câmeras de vigilância. O debate reuniu parlamentares de vários partidos para analisar as estatísticas de violência urbana na região.",
+            "autor": "Fernanda Souza",
+        },
+        {
+            "titulo": "Agenda oficial: {query} realiza visitas a obras de infraestrutura no centro urbano",
+            "resumo": "{query} acompanhou o andamento do recapeamento de vias públicas esta manhã. A equipe técnica detalhou o cronograma e os desvios de trânsito planejados para as próximas semanas.",
+            "autor": "Juliana Costa",
+        }
+    ]
+
+    articles = []
+    # Seed based on query and source to have reproducible but distinct sets
+    query_hash = int(hashlib.md5(f"{query}_{source}".encode()).hexdigest(), 16)
+    rng = random.Random(query_hash)
+
+    templates = list(temas_templates)
+    rng.shuffle(templates)
+
+    generated_count = min(count, len(templates))
+    for i in range(generated_count):
+        tpl = templates[i]
+        title = tpl["titulo"].format(query=query)
+        summary = tpl["resumo"].format(query=query)
+        url_hash = hashlib.md5(f"{query}_{source}_{i}".encode()).hexdigest()[:10]
+        url = f"https://www.simulado-noticias.com.br/{source}/{url_hash}"
+        pub_date = date.today() - timedelta(days=i)
+
+        articles.append({
+            "titulo": title,
+            "url": url,
+            "autor": tpl["autor"],
+            "fonte_nome": rng.choice(fontes),
+            "data_publicacao": pub_date,
+            "conteudo_completo": summary,
+            "resumo": summary,
+            "imagem_url": f"https://picsum.photos/seed/{url_hash}/600/400",
+            "coletado_por": f"mock_{source}",
+        })
+
+    return articles
 

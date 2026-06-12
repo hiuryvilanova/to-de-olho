@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { useRequireAuth } from "@/components/AuthProvider";
 import { StatusBadge } from "@/components/StatusBadge";
+import { traduzirTipoRegra, traduzirCondicaoRegra } from "@/lib/labels";
 import { createRegraAlerta, deleteRegraAlerta, listRegrasAlerta, type RegraAlerta } from "@/lib/api";
 import { canWrite } from "@/lib/auth";
 
@@ -62,11 +63,11 @@ export default function RegrasAlertaPage() {
               <select value={tipo} onChange={(e) => setTipo(e.target.value)} style={{ padding: "0.72rem", borderRadius: 10, background: "rgba(7,11,20,0.8)", color: "inherit", border: "1px solid var(--border-strong)" }}>
                 <option value="sentimento_negativo">Sentimento negativo</option>
                 <option value="risco_alto">Risco alto</option>
-                <option value="spike">Spike de negativas (7 dias)</option>
+                <option value="spike">Pico de negativas (7 dias)</option>
               </select>
             </label>
             <label className="field">
-              <span>Valor mínimo (spike)</span>
+              <span>Valor mínimo (pico)</span>
               <input type="number" value={valor} onChange={(e) => setValor(Number(e.target.value))} min={1} />
             </label>
             <button className="btnPrimary" type="submit">Criar regra</button>
@@ -78,7 +79,7 @@ export default function RegrasAlertaPage() {
           <li key={r.id} className="dataItem">
             <div>
               <span className="dataItemTitle">{r.nome}</span>
-              <p className="dataItemMeta">{r.tipo} · {r.condicao} {r.valor}</p>
+              <p className="dataItemMeta">{traduzirTipoRegra(r.tipo)} · {traduzirCondicaoRegra(r.condicao)} {r.valor}</p>
             </div>
             <div className="actionsInline">
               <StatusBadge value={r.ativa ? "ativa" : "inativa"} />

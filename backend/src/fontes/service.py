@@ -26,7 +26,7 @@ async def get_fonte(db: AsyncSession, fonte_id: int) -> Fonte | None:
 
 async def get_fonte_by_name(db: AsyncSession, nome: str) -> Fonte | None:
     result = await db.execute(select(Fonte).where(Fonte.nome.ilike(nome)))
-    return result.scalar_one_or_none()
+    return result.scalars().first()
 
 
 async def get_or_create_fonte(db: AsyncSession, nome: str, url: str = "") -> Fonte:

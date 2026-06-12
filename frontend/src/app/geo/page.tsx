@@ -33,7 +33,7 @@ export default function GeoPage() {
 
   if (authLoading || loading) {
     return (
-      <AppShell title="Mapa geográfico" badge="Geo" onLogout={() => router.push("/login")}>
+      <AppShell title="Mapa geográfico" badge="Geográfico" onLogout={() => router.push("/login")}>
         <DashboardSkeleton />
       </AppShell>
     );
@@ -43,7 +43,7 @@ export default function GeoPage() {
     <AppShell
       title="Distribuição geográfica"
       subtitle="Menções por estado (UF) das pessoas monitoradas"
-      badge="Geo"
+      badge="Geográfico"
       onLogout={() => router.push("/login")}
     >
       {estados.length === 0 ? (

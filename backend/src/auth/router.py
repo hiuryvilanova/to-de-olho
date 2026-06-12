@@ -58,7 +58,7 @@ async def esqueci_senha(
 
     dev_token = await request_password_reset(db, data.email)
     return EsqueciSenhaResponse(
-        message="Se o email existir, enviamos instruções de recuperação.",
+        message="Se o e-mail existir, enviamos instruções de recuperação.",
         dev_token=dev_token,
     )
 
@@ -67,7 +67,7 @@ async def esqueci_senha(
 async def redefinir_senha(data: RedefinirSenhaRequest, db: AsyncSession = Depends(get_db)):
     ok = await reset_password_with_token(db, data.token, data.senha_nova)
     if not ok:
-        raise HTTPException(status_code=400, detail="Token inválido ou expirado")
+        raise HTTPException(status_code=400, detail="Código inválido ou expirado")
     return {"message": "Senha redefinida com sucesso"}
 
 
@@ -98,7 +98,7 @@ async def registro(
     if existing:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Email já cadastrado",
+            detail="E-mail já cadastrado",
         )
 
     user = await create_user(db, data.nome, data.email, data.senha)
@@ -128,7 +128,7 @@ async def login(
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email ou senha incorretos",
+            detail="E-mail ou senha incorretos",
         )
 
     return _token_response(response, user)
@@ -156,7 +156,7 @@ async def update_me(
     if data.email is not None:
         existing = await get_user_by_email(db, data.email)
         if existing and existing.id != user.id:
-            raise HTTPException(status_code=409, detail="Email já em uso")
+            raise HTTPException(status_code=409, detail="E-mail já em uso")
         user.email = data.email
     if data.senha_nova:
         if not data.senha_atual:

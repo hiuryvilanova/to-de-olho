@@ -65,9 +65,43 @@ async def _avaliar_regra(
         negativas = int(count_r.scalar() or 0)
         if negativas < limiar:
             return None
-        titulo = f"Regra: {regra.nome} — spike de negativas"
+        titulo = f"Regra: {regra.nome} — pico de negativas"
         descricao = regra.descricao or f"{negativas} menções negativas nos últimos 7 dias"
         severidade = "critico"
+
+    elif regra.tipo == "palavra_chave":
+        # Triggers when a specific keyword (stored in regra.condicao) appears in the mention text
+        palavra = (regra.condicao or "").strip().lower()
+        if not palavra:
+            return None
+        trecho = (mencao.trecho_relevante or "").lower()
+        if palavra not in trecho:
+            return None
+        titulo = f"Regra: {regra.nome} — palavra-chave '{palavra}' detectada"
+        descricao = regra.descricao or f"A palavra-chave '{palavra}' foi encontrada em menção"
+        severidade = "medio"
+
+    elif regra.tipo == "tema":
+        # Triggers when mention theme matches the configured theme (stored in regra.condicao)
+        tema_config = (regra.condicao or "").strip().lower()
+        if not tema_config:
+            return None
+        tema_mencao = (mencao.tema_principal or "").lower()
+        if tema_config != tema_mencao:
+            return None
+        titulo = f"Regra: {regra.nome} — tema '{tema_config}' identificado"
+        descricao = regra.descricao or f"Menção classificada no tema '{tema_config}'"
+        severidade = "medio"
+
+    elif regra.tipo == "confianca_baixa":
+        # Triggers on negative mentions with low identification confidence (possible false positives)
+        if mencao.sentimento != "negativo":
+            return None
+        if mencao.confianca_identificacao != "baixa":
+            return None
+        titulo = f"Regra: {regra.nome} — menção negativa com confiança baixa"
+        descricao = regra.descricao or "Menção negativa com baixa confiança de identificação — requer curadoria manual"
+        severidade = "baixo"
 
     else:
         return None

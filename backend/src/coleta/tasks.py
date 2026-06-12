@@ -13,14 +13,17 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from celery_app import celery_app
+from src.auth import models as auth_models  # noqa: F401 — registra FK usuarios
 from src.coleta.collectors import (
     collect_from_dou,
     collect_from_gnews,
+    collect_from_google_news_rss,
     collect_from_newsapi,
     collect_from_rss,
     compute_content_hash,
 )
 from src.coleta.social_collectors import collect_from_social_handles
+from src.coleta.fetcher import fetch_article_full_text, decode_google_news_url
 from src.coleta.models import TarefaColeta
 from src.core.config import get_settings
 from src.core.database import AsyncSessionLocal
@@ -35,6 +38,23 @@ from src.sentimento.analyzer import get_analyzer
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
+
+
+def run_async_task(coro):
+    """Executa corrotina em loop isolado (Celery + SQLAlchemy async)."""
+    from src.core.database import engine
+
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        try:
+            loop.run_until_complete(engine.dispose())
+        except Exception:
+            pass
+        loop.close()
+        asyncio.set_event_loop(None)
 
 
 async def coletar_noticias_pessoa(db: AsyncSession, pessoa_id: int) -> dict:
@@ -54,41 +74,54 @@ async def coletar_noticias_pessoa(db: AsyncSession, pessoa_id: int) -> dict:
     if not pessoa:
         return {"error": "Pessoa não encontrada"}
 
-    # Build search query
-    query_parts = [pessoa.nome]
+    # Build search query: nome + apelidos com correspondência exata
+    terms = [f'"{pessoa.nome}"']
     if pessoa.apelidos:
-        query_parts.extend(pessoa.apelidos[:2])
-    if pessoa.cargo:
-        query_parts.append(pessoa.cargo)
-    if pessoa.cidade:
-        query_parts.append(pessoa.cidade)
+        for apelido in pessoa.apelidos[:2]:
+            if apelido and apelido.strip():
+                terms.append(f'"{apelido.strip()}"')
+    query = " OR ".join(terms)
+    
+    # Build enriched query with keywords for APIs that support complex queries
+    enriched_query = query
     if pessoa.palavras_chave:
-        query_parts.extend(pessoa.palavras_chave[:3])
-
-    query = " ".join(query_parts[:5])
+        kw_terms = [kw.strip() for kw in pessoa.palavras_chave[:4] if kw and kw.strip()]
+        if kw_terms:
+            kw_part = " OR ".join(f'"{kw}"' for kw in kw_terms)
+            enriched_query = f"({query}) AND ({kw_part})"
+    
+    # Simple query for RSS (just name + keywords as flat terms)
+    simple_query = pessoa.nome
+    if pessoa.palavras_chave:
+        simple_query += " " + " ".join(pessoa.palavras_chave[:3])
+    
     logger.info(f"Collecting for person {pessoa.nome} with query: {query}")
+    logger.info(f"Enriched query: {enriched_query}")
 
-    # 2. Fetch from all sources
-    all_articles = []
-    newsapi_articles = await collect_from_newsapi(query)
-    all_articles.extend(newsapi_articles)
-
-    gnews_articles = await collect_from_gnews(query)
-    all_articles.extend(gnews_articles)
-
-    rss_articles = await collect_from_rss(query)
-    all_articles.extend(rss_articles)
-
-    dou_articles = await collect_from_dou(pessoa.nome)
-    all_articles.extend(dou_articles)
-
-    social_articles = await collect_from_social_handles(
-        pessoa.nome,
-        twitter_handle=pessoa.twitter_handle,
-        instagram_handle=pessoa.instagram_handle,
-        youtube_handle=pessoa.youtube_handle,
+    # 2. Fetch from all sources IN PARALLEL
+    results = await asyncio.gather(
+        collect_from_newsapi(enriched_query),
+        collect_from_gnews(enriched_query),
+        collect_from_google_news_rss(query),
+        collect_from_rss(simple_query),
+        collect_from_dou(pessoa.nome),
+        collect_from_social_handles(
+            pessoa.nome,
+            twitter_handle=pessoa.twitter_handle,
+            instagram_handle=pessoa.instagram_handle,
+            youtube_handle=pessoa.youtube_handle,
+        ),
+        return_exceptions=True,
     )
-    all_articles.extend(social_articles)
+    
+    all_articles = []
+    source_names = ["NewsAPI", "GNews", "Google News RSS", "RSS Feeds", "DOU", "Social"]
+    for i, res in enumerate(results):
+        if isinstance(res, Exception):
+            logger.warning("Coleta %s falhou: %s", source_names[i], res)
+        elif res:
+            all_articles.extend(res)
+            logger.info("Coleta %s: %d artigos", source_names[i], len(res))
 
     if len(all_articles) > settings.coleta_max_articles_per_run:
         all_articles = all_articles[: settings.coleta_max_articles_per_run]
@@ -102,6 +135,10 @@ async def coletar_noticias_pessoa(db: AsyncSession, pessoa_id: int) -> dict:
 
     for article_data in all_articles:
         url = article_data.get("url", "").strip()
+        if "news.google.com" in url:
+            url = await decode_google_news_url(url)
+            article_data["url"] = url
+
         if not url or url in seen_urls:
             continue
         seen_urls.add(url)
@@ -124,6 +161,13 @@ async def coletar_noticias_pessoa(db: AsyncSession, pessoa_id: int) -> dict:
         fonte_nome = article_data.pop("fonte_nome", "Desconhecida")
         fonte = await get_or_create_fonte(db, fonte_nome)
 
+        # Scrape full text if url is real and not a mock
+        conteudo_completo = article_data.get("conteudo_completo")
+        if url and not url.startswith("https://www.simulado-noticias.com.br"):
+            scraped = await fetch_article_full_text(url)
+            if scraped:
+                conteudo_completo = scraped
+
         # Save article
         noticia = Noticia(
             titulo=article_data.get("titulo", ""),
@@ -131,7 +175,7 @@ async def coletar_noticias_pessoa(db: AsyncSession, pessoa_id: int) -> dict:
             fonte_id=fonte.id,
             autor=article_data.get("autor"),
             data_publicacao=article_data.get("data_publicacao"),
-            conteudo_completo=article_data.get("conteudo_completo"),
+            conteudo_completo=conteudo_completo,
             resumo=article_data.get("resumo"),
             imagem_url=article_data.get("imagem_url"),
             hash_conteudo=content_hash,
@@ -141,17 +185,6 @@ async def coletar_noticias_pessoa(db: AsyncSession, pessoa_id: int) -> dict:
         await db.flush()
         await db.refresh(noticia)
         stats["novas"] += 1
-
-        index_noticia(
-            {
-                "id": noticia.id,
-                "titulo": noticia.titulo,
-                "resumo": noticia.resumo or "",
-                "fonte_nome": fonte_nome,
-                "fonte_id": fonte.id,
-                "pessoa_id": pessoa_id,
-            }
-        )
 
         # 5. Analyze text
         analysis_text = f"{noticia.titulo}. {noticia.resumo or ''}"
@@ -187,6 +220,21 @@ async def coletar_noticias_pessoa(db: AsyncSession, pessoa_id: int) -> dict:
         )
         db.add(mencao)
         await db.flush()
+
+        index_noticia(
+            {
+                "id": noticia.id,
+                "titulo": noticia.titulo,
+                "resumo": noticia.resumo or "",
+                "fonte_nome": fonte_nome,
+                "fonte_id": fonte.id,
+                "pessoa_id": pessoa_id,
+                "conteudo_completo": noticia.conteudo_completo or "",
+                "data_publicacao": noticia.data_publicacao.isoformat() if noticia.data_publicacao else None,
+                "sentimento": mencao.sentimento,
+                "risco": mencao.risco,
+            }
+        )
 
         regra_alertas = await avaliar_regras_pos_mencao(db, pessoa_id, mencao)
         for ra in regra_alertas:
@@ -279,7 +327,7 @@ def coletar_noticias_pessoa_task(tarefa_id: int, pessoa_id: int) -> dict:
     """
     Celery wrapper for async collection pipeline.
     """
-    return asyncio.run(_run_coleta_job(tarefa_id=tarefa_id, pessoa_id=pessoa_id))
+    return run_async_task(_run_coleta_job(tarefa_id=tarefa_id, pessoa_id=pessoa_id))
 
 
 @celery_app.task(name="coleta.coletar_por_organizacoes")
@@ -341,7 +389,7 @@ def coletar_por_organizacoes_task() -> dict:
             "detalhes": org_stats,
         }
 
-    return asyncio.run(_run())
+    return run_async_task(_run())
 
 
 @celery_app.task(name="coleta.coletar_todas_pessoas")
@@ -465,7 +513,7 @@ async def _detectar_crise_reputacional(db: AsyncSession, pessoa_id: int) -> dict
         return None
 
     descricao = (
-        f"Spike detectado: {negativas_atuais} menções negativas nos últimos 7 dias "
+        f"Pico detectado: {negativas_atuais} menções negativas nos últimos 7 dias "
         f"(janela anterior: {negativas_anteriores})."
     )
     alerta = Alerta(

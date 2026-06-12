@@ -4,7 +4,7 @@ type ScoreGaugeProps = {
   size?: number;
 };
 
-export function ScoreGauge({ score, label = "IERP", size = 140 }: ScoreGaugeProps) {
+export function ScoreGauge({ score, label = "Índice IERP", size = 140 }: ScoreGaugeProps) {
   const clamped = Math.max(0, Math.min(100, score));
   const radius = (size - 16) / 2;
   const circumference = 2 * Math.PI * radius;

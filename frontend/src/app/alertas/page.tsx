@@ -13,6 +13,7 @@ import {
   marcarTodosAlertasLidos,
   type AlertaItem,
 } from "@/lib/api";
+import { traduzirTipoAlerta } from "@/lib/labels";
 
 export default function AlertasPage() {
   const router = useRouter();
@@ -103,7 +104,7 @@ export default function AlertasPage() {
               {alerta.descricao ? <p className="mutedText">{alerta.descricao}</p> : null}
               <div className="alertCardFooter">
                 <span className="dataItemMeta">
-                  {alerta.tipo} · Pessoa #{alerta.pessoa_id} ·{" "}
+                  {traduzirTipoAlerta(alerta.tipo ?? "")} · Pessoa #{alerta.pessoa_id} ·{" "}
                   {new Date(alerta.criado_em).toLocaleString("pt-BR")}
                 </span>
                 {!alerta.lido ? (

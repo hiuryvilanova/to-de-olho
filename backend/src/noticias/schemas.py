@@ -21,6 +21,10 @@ class NoticiaResponse(BaseModel):
     palavras_chave: list[str]
     coletado_em: datetime
     coletado_por: str | None
+    sentimento: str | None = None
+    risco: str | None = None
+    tema_principal: str | None = None
+    trecho_relevante: str | None = None
 
     model_config = {"from_attributes": True}
 

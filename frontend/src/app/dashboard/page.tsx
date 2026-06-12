@@ -11,6 +11,7 @@ import { DashboardSkeleton } from "@/components/Skeleton";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   createPessoa,
+  formatColetaStatus,
   getAlertas,
   getDashboardResumo,
   getFontesRanking,
@@ -27,7 +28,7 @@ import {
   type PessoaResumo,
 } from "@/lib/api";
 import { useRequireAuth } from "@/components/AuthProvider";
-import { canWrite } from "@/lib/auth";
+import { traduzirTipoAlerta, traduzirSeveridade } from "@/lib/labels";
 
 type ColetaStatus = Record<number, string>;
 
@@ -105,15 +106,33 @@ export default function DashboardPage() {
   }
 
   async function onColetar(pessoaId: number) {
-    setColetaStatus((prev) => ({ ...prev, [pessoaId]: "enfileirando..." }));
+    setColetaStatus((prev) => ({ ...prev, [pessoaId]: "coletando..." }));
     try {
       const payload = await triggerColeta(undefined, pessoaId);
-      setColetaStatus((prev) => ({ ...prev, [pessoaId]: "executando..." }));
-      for (let i = 0; i < 20; i += 1) {
-        const tarefa = await getTarefa(undefined, payload.tarefa_id);
-        setColetaStatus((prev) => ({ ...prev, [pessoaId]: tarefa.status }));
-        if (tarefa.status === "concluida" || tarefa.status === "falha") break;
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (payload.status === "concluida" || payload.status === "falha") {
+        setColetaStatus((prev) => ({
+          ...prev,
+          [pessoaId]: formatColetaStatus(
+            payload.status,
+            payload.noticias_encontradas,
+            payload.noticias_novas,
+          ),
+        }));
+      } else {
+        setColetaStatus((prev) => ({ ...prev, [pessoaId]: "executando..." }));
+        for (let i = 0; i < 20; i += 1) {
+          const tarefa = await getTarefa(undefined, payload.tarefa_id);
+          setColetaStatus((prev) => ({
+            ...prev,
+            [pessoaId]: formatColetaStatus(
+              tarefa.status,
+              tarefa.noticias_encontradas,
+              tarefa.noticias_novas,
+            ),
+          }));
+          if (tarefa.status === "concluida" || tarefa.status === "falha") break;
+          await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
       }
       await carregarDados();
     } catch (err) {
@@ -129,7 +148,7 @@ export default function DashboardPage() {
 
   if (authLoading || loading) {
     return (
-      <AppShell title="Visão geral" badge="Dashboard" onLogout={() => router.push("/login")}>
+      <AppShell title="Visão geral" badge="Painel" onLogout={() => router.push("/login")}>
         <DashboardSkeleton />
       </AppShell>
     );
@@ -139,7 +158,7 @@ export default function DashboardPage() {
     <AppShell
       title="Visão geral"
       subtitle="Monitoramento em tempo real da reputação pública"
-      badge="Dashboard"
+      badge="Painel"
       alertCount={resumo?.alertas_ativos ?? 0}
       onLogout={() => router.push("/login")}
       headerActions={
@@ -149,7 +168,7 @@ export default function DashboardPage() {
             type="button"
             onClick={() => setAutoRefresh((v) => !v)}
           >
-            Live {autoRefresh ? "on" : "off"}
+            Atualização automática: {autoRefresh ? "ligada" : "desligada"}
           </button>
           <button className="btnGhost" type="button" onClick={() => carregarDados()}>
             Atualizar
@@ -282,7 +301,7 @@ export default function DashboardPage() {
                 <li key={alerta.id} className={`dataItem${!alerta.lido ? " dataItem--alert" : ""}`}>
                   <div>
                     <span className="dataItemTitle">{alerta.titulo}</span>
-                    <p className="dataItemMeta">{alerta.tipo} · {alerta.severidade}</p>
+                    <p className="dataItemMeta">{traduzirTipoAlerta(alerta.tipo)} · {traduzirSeveridade(alerta.severidade)}</p>
                   </div>
                   <div className="actionsInline">
                     <StatusBadge value={alerta.lido ? "lido" : "novo"} />
@@ -332,7 +351,7 @@ export default function DashboardPage() {
           <div className="cardHeader">
             <div>
               <h2>Coletas recentes</h2>
-              <p className="mutedText">Status das últimas tarefas</p>
+              <p className="mutedText">Situação das últimas tarefas</p>
             </div>
           </div>
           {!resumo || resumo.tarefas_recentes.length === 0 ? (
@@ -342,11 +361,11 @@ export default function DashboardPage() {
               <table className="dataTable">
                 <thead>
                   <tr>
-                    <th>ID</th>
+                    <th>Nº</th>
                     <th>Pessoa</th>
-                    <th>Status</th>
+                    <th>Situação</th>
                     <th>Novas</th>
-                    <th>Total</th>
+                    <th>Encontradas</th>
                   </tr>
                 </thead>
                 <tbody>

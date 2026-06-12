@@ -1,3 +1,5 @@
+import { traduzirValor } from "@/lib/labels";
+
 type StatusBadgeProps = {
   value: string;
   tone?: "neutral" | "success" | "warning" | "danger" | "info";
@@ -37,5 +39,6 @@ function resolveTone(value: string): StatusBadgeProps["tone"] {
 
 export function StatusBadge({ value, tone }: StatusBadgeProps) {
   const resolved = tone ?? resolveTone(value);
-  return <span className={`statusBadge statusBadge--${resolved}`}>{value}</span>;
+  const label = traduzirValor(value);
+  return <span className={`statusBadge statusBadge--${resolved}`}>{label}</span>;
 }

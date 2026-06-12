@@ -113,6 +113,10 @@ export type Noticia = {
   palavras_chave: string[];
   coletado_em: string;
   coletado_por: string | null;
+  sentimento?: string | null;
+  risco?: string | null;
+  tema_principal?: string | null;
+  trecho_relevante?: string | null;
 };
 
 export type NoticiasResponse = {
@@ -120,6 +124,93 @@ export type NoticiasResponse = {
   total: number;
   page: number;
   per_page: number;
+};
+
+export type DossieResponse = {
+  pessoa_id: number;
+  nome: string;
+  cargo: string | null;
+  cidade: string | null;
+  wikipedia: {
+    biografia?: string;
+    imagem_url?: string | null;
+    wikipedia_url?: string;
+  };
+  camara: {
+    deputado_id?: number;
+    nome_parlamentar?: string;
+    foto_parlamentar?: string;
+    partido?: string;
+    estado?: string;
+    email?: string;
+    discursos?: Array<{
+      data: string;
+      sigla_partido: string;
+      transcricao: string;
+      sumario: string;
+      sentimento: string;
+    }>;
+    proposicoes?: Array<{
+      id: number;
+      tipo: string;
+      numero: number;
+      ano: number;
+      ementa: string;
+    }>;
+    despesas?: Array<{
+      tipo: string;
+      valor: number;
+    }>;
+  };
+  senado: {
+    senador_id?: number;
+    nome_parlamentar?: string;
+    foto_parlamentar?: string;
+    partido?: string;
+    estado?: string;
+    email?: string;
+    sexo?: string;
+    materias?: Array<{
+      tipo: string;
+      numero: string;
+      ano: string;
+      ementa: string;
+    }>;
+    comissoes?: Array<{
+      sigla: string;
+      nome: string;
+      cargo: string;
+    }>;
+  };
+  cgu_compliance: {
+    ceis: Array<{
+      orgao_sancionador: string;
+      tipo_sancao: string;
+      data_inicio: string;
+      data_fim: string;
+      nome_sancionado?: string;
+      fundamentacao?: string;
+    }>;
+    cnep: Array<{
+      orgao_sancionador: string;
+      tipo_sancao: string;
+      data_inicio: string;
+      data_fim: string;
+    }>;
+    ficha_limpa: boolean;
+    mensagem: string;
+    fonte?: string;
+  };
+  tse: {
+    nome_urna?: string;
+    numero_candidato?: string;
+    cargo?: string;
+    partido?: string;
+    situacao?: string;
+    eleicao?: string;
+    uf?: string;
+    municipio?: string;
+  };
 };
 
 export type TarefaResponse = {
@@ -278,10 +369,20 @@ export type CuradoriaItem = {
 
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    let message = `Erro HTTP ${response.status}`;
+    let message = `Erro na requisição (${response.status})`;
     try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) message = body.detail;
+      const body = (await response.json()) as {
+        detail?: string | Array<{ msg?: string; mensagem?: string }>;
+        erros?: Array<{ mensagem?: string }>;
+      };
+      if (typeof body.detail === "string") {
+        message = body.detail;
+      } else if (Array.isArray(body.detail) && body.detail.length > 0) {
+        message = body.detail[0].msg ?? body.detail[0].mensagem ?? message;
+      }
+      if (body.erros?.length) {
+        message = body.erros.map((e) => e.mensagem).filter(Boolean).join(". ") || message;
+      }
     } catch {
       // ignore parse errors
     }
@@ -460,12 +561,35 @@ export async function createPessoa(
   return parseResponse<Pessoa>(response);
 }
 
+export type ColetaTriggerResponse = {
+  message: string;
+  tarefa_id: number;
+  task_id?: string;
+  status: string;
+  noticias_encontradas?: number;
+  noticias_novas?: number;
+};
+
+export function formatColetaStatus(
+  status: string,
+  encontradas?: number,
+  novas?: number,
+): string {
+  if (status === "concluida" && encontradas != null) {
+    return `${novas ?? 0} novas · ${encontradas} encontradas`;
+  }
+  if (status === "falha") return "falha na coleta";
+  if (status === "pendente") return "aguardando...";
+  if (status === "executando") return "coletando...";
+  return status;
+}
+
 export async function triggerColeta(
   token: string | null | undefined,
   pessoaId: number,
-): Promise<{ tarefa_id: number; task_id: string; status: string }> {
+): Promise<ColetaTriggerResponse> {
   const response = await apiFetch(`/api/coleta/pessoa/${pessoaId}`, { method: "POST" }, token);
-  return parseResponse<{ tarefa_id: number; task_id: string; status: string }>(response);
+  return parseResponse<ColetaTriggerResponse>(response);
 }
 
 export async function getTarefa(token: string | null | undefined, tarefaId: number): Promise<TarefaResponse> {
@@ -497,9 +621,15 @@ export async function listNoticias(
   token?: string | null,
   page = 1,
   search = "",
+  sentimento?: string,
+  risco?: string,
+  sortBy?: string,
 ): Promise<NoticiasResponse> {
   const params = new URLSearchParams({ page: String(page), per_page: "20" });
   if (search) params.set("search", search);
+  if (sentimento) params.set("sentimento", sentimento);
+  if (risco) params.set("risco", risco);
+  if (sortBy) params.set("sort_by", sortBy);
   const response = await apiFetch(`/api/noticias/?${params}`, {}, token);
   return parseResponse<NoticiasResponse>(response);
 }
@@ -608,7 +738,7 @@ export async function updateMe(
 
 export async function exportRelatorioPdf(token: string | null | undefined, pessoaId: number): Promise<Blob> {
   const response = await apiFetch(`/api/relatorios/pessoa/${pessoaId}/pdf`, {}, token);
-  if (!response.ok) throw new Error(`Erro HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`Erro na requisição (${response.status})`);
   return response.blob();
 }
 
@@ -669,4 +799,12 @@ export async function validarMencao(
     body: JSON.stringify({ validada }),
   }, token);
   await parseResponse(response);
+}
+
+export async function getPessoaDossie(
+  token: string | null | undefined,
+  id: number,
+): Promise<DossieResponse> {
+  const response = await apiFetch(`/api/pessoas/${id}/dossie?t=${Date.now()}`, { cache: "no-store" }, token);
+  return parseResponse<DossieResponse>(response);
 }

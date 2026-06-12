@@ -40,7 +40,7 @@ export default function PessoasPage() {
   return (
     <AppShell
       title="Pessoas monitoradas"
-      subtitle="Perfis com score IERP e análise de reputação"
+      subtitle="Perfis com índice IERP e análise de reputação"
       badge="Perfis"
       onLogout={() => router.push("/login")}
     >

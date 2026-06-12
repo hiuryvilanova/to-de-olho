@@ -46,14 +46,14 @@ async def get_current_user(
     if payload is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido ou expirado",
+            detail="Código de acesso inválido ou expirado",
         )
 
     user_id = payload.get("sub")
     if user_id is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token inválido",
+            detail="Código de acesso inválido",
         )
 
     result = await db.execute(select(Usuario).where(Usuario.id == int(user_id)))

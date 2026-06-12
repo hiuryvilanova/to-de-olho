@@ -65,5 +65,5 @@ def validate_csrf(request: Request) -> None:
     if not csrf_cookie or not csrf_header or csrf_cookie != csrf_header:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Token CSRF inválido ou ausente",
+            detail="Token de segurança inválido ou ausente",
         )
