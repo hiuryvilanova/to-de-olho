@@ -25,6 +25,8 @@ docker compose up -d --build
 
 Repositório: https://github.com/hiuryvilanova/to-de-olho
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hiuryvilanova/to-de-olho)
+
 ### 2. Backend (Render)
 
 1. Acesse [Render Blueprints](https://dashboard.render.com/blueprints)
