@@ -1,0 +1,18 @@
+{
+  "name": "Tô de Olho",
+  "short_name": "Tô de Olho",
+  "description": "Inteligência reputacional pública",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

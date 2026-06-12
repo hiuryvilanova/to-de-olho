@@ -1,0 +1,60 @@
+# Render Blueprint — Tô de Olho (API + PostgreSQL + Redis)
+# Conecte o repositório em https://dashboard.render.com/blueprints
+
+databases:
+  - name: todeolho-db
+    plan: free
+    databaseName: todeolho
+    user: todeolho
+
+services:
+  - type: redis
+    name: todeolho-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+  - type: web
+    name: todeolho-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -e .
+    startCommand: alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: todeolho-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: todeolho-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: ALLOW_PUBLIC_REGISTRATION
+        value: "false"
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        value: admin@todeolho.app
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: MEILISEARCH_URL
+        value: http://localhost:7700
+      - key: MEILISEARCH_KEY
+        generateValue: true
